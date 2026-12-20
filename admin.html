@@ -5,79 +5,105 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HayFilm Admin</title>
   <style>
-    body { font-family: sans-serif; background: #111; color: #fff; padding: 16px; }
-    input, textarea, button { width: 100%; margin: 8px 0; padding: 10px; border-radius: 6px; border: 0; box-sizing: border-box; }
-    button { background: #2ea043; color: #fff; font-weight: bold; }
-    pre { white-space: pre-wrap; color: #9ecbff; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #0d0f14; color: #f5f7fa; padding: 16px; }
+    .box { max-width: 520px; margin: 0 auto; background: #141821; border: 1px solid #262c3a; border-radius: 12px; padding: 16px; }
+    h2 { margin-bottom: 14px; color: #ff4d4f; }
+    label { display: block; font-size: 13px; color: #9aa4b8; margin: 10px 0 4px; }
+    input, select, textarea, button {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid #2d3548; background: #0d0f14; color: #fff; font-size: 14px;
+    }
+    button {
+      margin-top: 14px; background: #2ea043; border: 0; font-weight: 700; cursor: pointer;
+    }
+    #status { margin-top: 12px; font-size: 14px; color: #9ecbff; white-space: pre-wrap; }
   </style>
 </head>
 <body>
-  <h2>Ավելացնել ֆիլմ (HayFilm)</h2>
-  <input id="token" type="password" placeholder="GitHub Fine-grained Token (Contents: Read & Write)" />
-  <input id="title" placeholder="Ֆիլմի անունը" />
-  <input id="year" placeholder="Տարեթիվ (օր. 2025)" />
-  <input id="poster" placeholder="Պաստառի հղում (https://...)" />
-  <input id="video" placeholder="Վիդեոյի/թրեյլերի հղում (https://...)" />
-  <textarea id="desc" rows="3" placeholder="Կարճ նկարագրություն"></textarea>
-  <button onclick="addMovie()">Քցել GitHub (movies.json)</button>
-  <pre id="status"></pre>
+  <div class="box">
+    <h2>HayFilm — Ավելացնել ֆիլմ</h2>
 
-  <script>
-    const OWNER = "alenbazoyan362-dotcom";
-    const REPO = "HayFilm";
-    const PATH = "movies.json";
+    <label>Ֆիլմի անունը</label>
+    <input id="title" placeholder="Օրինակ՝ Մեր բակը" />
 
-    function toBase64Utf8(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      bytes.forEach(b => bin += String.fromCharCode(b));
-      return btoa(bin);
-    }
+    <label>Ժանրը</label>
+    <select id="genre">
+      <option value="Կատակերգություն">Կատակերգություն</option>
+      <option value="Դրամա">Դրամա</option>
+      <option value="Մարտաֆիլմ">Մարտաֆիլմ</option>
+      <option value="Սերիալ">Սերիալ</option>
+      <option value="Մուլտֆիլմ">Մուլտֆիլմ</option>
+    </select>
 
-    function fromBase64Utf8(b64) {
-      const bin = atob(b64.replace(/\n/g, ""));
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    }
+    <label>Տարեթիվ</label>
+    <input id="year" placeholder="Օրինակ՝ 1996" />
 
-    async function addMovie() {
-      const status = document.getElementById("status");
-      const token = document.getElementById("token").value.trim();
-      const movie = {
-        title: document.getElementById("title").value.trim(),
-        year: document.getElementById("year").value.trim(),
-        poster: document.getElementById("poster").value.trim(),
-        video: document.getElementById("video").value.trim(),
-        desc: document.getElementById("desc").value.trim()
-      };
-      if (!token || !movie.title) return (status.textContent = "Լրացրու Token-ը և անունը։");
+    <label>Պաստառի հղում (URL)</label>
+    <input id="posterUrl" placeholder="https://..." />
 
-      status.textContent = "Կարդում եմ movies.json...";
-      const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`;
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) return (status.textContent = "Սխալ՝ ստուգիր Token-ը։");
-      const data = await res.json();
+    <label>Վիդեոյի հղում (YouTube կամ .mp4)</label>
+    <input id="videoUrl" placeholder="https://www.youtube.com/watch?v=... կամ .mp4" />
 
-      const list = JSON.parse(fromBase64Utf8(data.content) || "[]");
-      list.unshift(movie);
+    <label>Նկարագրություն</label>
+    <textarea id="desc" rows="3" placeholder="Կարճ նկարագրություն"></textarea>
 
-      status.textContent = "Պահպանում եմ...";
-      const putRes = await fetch(url, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: `Add movie: ${movie.title}`,
-          content: toBase64Utf8(JSON.stringify(list, null, 2)),
-          sha: data.sha
-        })
-      });
-      status.textContent = putRes.ok ? "Պատրաստ է՝ 1-2 րոպեից կերևա կայքում։" : "Չհաջողվեց պահպանել։";
-    }
+    <button id="saveBtn" type="button">Ավելացնել Firebase-ում</button>
+    <div id="status"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getDatabase, ref, push } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAm6kfyYEoHrdlbaV-oWaHwJEAmXIjXSe8",
+      authDomain: "hayfilm-e3c5e.firebaseapp.com",
+      databaseURL: "https://hayfilm-e3c5e-default-rtdb.firebaseio.com",
+      projectId: "hayfilm-e3c5e",
+      storageBucket: "hayfilm-e3c5e.firebasestorage.app",
+      messagingSenderId: "1028330020774",
+      appId: "1:1028330020774:web:95052240327902dbd23967",
+      measurementId: "G-5ME0ZFXE11"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const moviesRef = ref(db, "movies");
+
+    const statusEl = document.getElementById("status");
+    const saveBtn = document.getElementById("saveBtn");
+
+    saveBtn.addEventListener("click", async () => {
+      const title = document.getElementById("title").value.trim();
+      const genre = document.getElementById("genre").value;
+      const year = document.getElementById("year").value.trim();
+      const posterUrl = document.getElementById("posterUrl").value.trim();
+      const videoUrl = document.getElementById("videoUrl").value.trim();
+      const desc = document.getElementById("desc").value.trim();
+
+      if (!title || !videoUrl) {
+        statusEl.textContent = "Լրացրու գոնե ֆիլմի անունը և վիդեոյի հղումը։";
+        return;
+      }
+
+      saveBtn.disabled = true;
+      statusEl.textContent = "Պահպանում եմ...";
+
+      try {
+        await push(moviesRef, { title, genre, year, posterUrl, videoUrl, desc });
+        statusEl.textContent = "Պատրաստ է՝ ֆիլմը ավելացվեց։";
+        document.getElementById("title").value = "";
+        document.getElementById("year").value = "";
+        document.getElementById("posterUrl").value = "";
+        document.getElementById("videoUrl").value = "";
+        document.getElementById("desc").value = "";
+      } catch (err) {
+        statusEl.textContent = "Սխալ՝ ստուգիր Firebase Database-ի Rules-ը (write թույլտվությունը)։";
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>
-
