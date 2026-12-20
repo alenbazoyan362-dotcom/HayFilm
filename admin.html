@@ -1,1 +1,83 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HayFilm Admin</title>
+  <style>
+    body { font-family: sans-serif; background: #111; color: #fff; padding: 16px; }
+    input, textarea, button { width: 100%; margin: 8px 0; padding: 10px; border-radius: 6px; border: 0; box-sizing: border-box; }
+    button { background: #2ea043; color: #fff; font-weight: bold; }
+    pre { white-space: pre-wrap; color: #9ecbff; }
+  </style>
+</head>
+<body>
+  <h2>Ավելացնել ֆիլմ (HayFilm)</h2>
+  <input id="token" type="password" placeholder="GitHub Fine-grained Token (Contents: Read & Write)" />
+  <input id="title" placeholder="Ֆիլմի անունը" />
+  <input id="year" placeholder="Տարեթիվ (օր. 2025)" />
+  <input id="poster" placeholder="Պաստառի հղում (https://...)" />
+  <input id="video" placeholder="Վիդեոյի/թրեյլերի հղում (https://...)" />
+  <textarea id="desc" rows="3" placeholder="Կարճ նկարագրություն"></textarea>
+  <button onclick="addMovie()">Քցել GitHub (movies.json)</button>
+  <pre id="status"></pre>
+
+  <script>
+    const OWNER = "alenbazoyan362-dotcom";
+    const REPO = "HayFilm";
+    const PATH = "movies.json";
+
+    function toBase64Utf8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin);
+    }
+
+    function fromBase64Utf8(b64) {
+      const bin = atob(b64.replace(/\n/g, ""));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    async function addMovie() {
+      const status = document.getElementById("status");
+      const token = document.getElementById("token").value.trim();
+      const movie = {
+        title: document.getElementById("title").value.trim(),
+        year: document.getElementById("year").value.trim(),
+        poster: document.getElementById("poster").value.trim(),
+        video: document.getElementById("video").value.trim(),
+        desc: document.getElementById("desc").value.trim()
+      };
+      if (!token || !movie.title) return (status.textContent = "Լրացրու Token-ը և անունը։");
+
+      status.textContent = "Կարդում եմ movies.json...";
+      const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) return (status.textContent = "Սխալ՝ ստուգիր Token-ը։");
+      const data = await res.json();
+
+      const list = JSON.parse(fromBase64Utf8(data.content) || "[]");
+      list.unshift(movie);
+
+      status.textContent = "Պահպանում եմ...";
+      const putRes = await fetch(url, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: `Add movie: ${movie.title}`,
+          content: toBase64Utf8(JSON.stringify(list, null, 2)),
+          sha: data.sha
+        })
+      });
+      status.textContent = putRes.ok ? "Պատրաստ է՝ 1-2 րոպեից կերևա կայքում։" : "Չհաջողվեց պահպանել։";
+    }
+  </script>
+</body>
+</html>
 
